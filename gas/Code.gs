@@ -39,13 +39,39 @@ const CONFIG = {
 };
 
 // ===== 網頁 =====
-function doGet() {
+function doGet(e) {
+  const api = doGetRouter_(e);
+  if (api) return api;
   const t = HtmlService.createTemplateFromFile('Index');
   t.config = CONFIG;
   return t.evaluate()
     .setTitle('試務用品清點回報')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+// ===== API（給 GitHub Pages 上的表單用；不帶登入資訊，多帳號也不受影響）=====
+function json_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** GET ?action=config → 回傳品項設定；其他 GET 顯示內建網頁 */
+function doGetRouter_(e) {
+  if (e && e.parameter && e.parameter.action === 'config') {
+    const { ITEMS, TITLE, SUBTITLE, EXAM_DATE, MAX_FILE_MB } = CONFIG;
+    return json_({ ok: true, config: { ITEMS, TITLE, SUBTITLE, EXAM_DATE, MAX_FILE_MB } });
+  }
+  return null;
+}
+
+/** POST（Content-Type: text/plain，內容為 JSON）→ 送出回報 */
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    return json_(submitReport(data));
+  } catch (err) {
+    return json_({ ok: false, error: String(err && err.message || err) });
+  }
 }
 
 // ===== 初始化（第一次執行）=====
