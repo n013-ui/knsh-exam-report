@@ -110,14 +110,18 @@ function submitReport(data) {
 
   const folder = getFolder_();
   const now = new Date();
-  const stamp = Utilities.formatDate(now, 'Asia/Taipei', 'yyyyMMdd-HHmmss');
+  const stamp = Utilities.formatDate(now, 'Asia/Taipei', 'yyyyMMddHHmmss');
   const safe = v => s(v).replace(/[\\/:*?"<>|]/g, '_');
   const links = files.map((f, i) => {
     const bytes = Utilities.base64Decode(f.base64);
     if (bytes.length > CONFIG.MAX_FILE_MB * 1024 * 1024) {
       throw new Error(`檔案「${f.name}」超過 ${CONFIG.MAX_FILE_MB} MB`);
     }
-    const fname = `${safe(data.code)}_${safe(data.school)}_${stamp}_${i + 1}_${safe(f.name)}`;
+    // 檔名：學校代碼_學校名稱_西元年月日時分秒.副檔名（多個檔案時加 _1、_2…）
+    const m = String(f.name || '').match(/\.([A-Za-z0-9]{1,5})$/);
+    const ext = m ? '.' + m[1].toLowerCase() : (f.type === 'application/pdf' ? '.pdf' : '.jpg');
+    const seq = files.length > 1 ? `_${i + 1}` : '';
+    const fname = `${safe(data.code)}_${safe(data.school)}_${stamp}${seq}${ext}`;
     return folder.createFile(Utilities.newBlob(bytes, f.type || 'application/octet-stream', fname)).getUrl();
   });
 
