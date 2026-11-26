@@ -10,7 +10,7 @@
 | `gas/Code.gs` | Google Apps Script 後端：接收回報、存附件到雲端硬碟、寫入試算表、更新統計 |
 | `gas/Index.html` | 回報網頁（手機可用、照片自動壓縮、可一鍵全打 V） |
 | `gas/appsscript.json` | 專案設定（台北時區、網頁應用程式權限） |
-| `docs/index.html` | GitHub Pages 入口頁（內嵌 GAS 網頁，提供好記的網址） |
+| `docs/index.html` | GitHub Pages 入口頁（自動跳轉到 GAS 表單，提供好記的網址） |
 
 ## 試算表內容
 
