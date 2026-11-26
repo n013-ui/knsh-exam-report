@@ -100,7 +100,7 @@
   let ITEMS = [], MAX_MB = 10;
   let files = [];
 
-  fetch(API + '?action=config').then(r => r.json()).then(j => {
+  fetch(API).then(r => r.json()).then(j => {
     const c = j.config;
     ITEMS = c.ITEMS; MAX_MB = c.MAX_FILE_MB;
     document.getElementById('cSub').textContent = c.SUBTITLE;

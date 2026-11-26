@@ -3,11 +3,13 @@
  * 115學年度桃連區免試入學模擬測驗（第1-4冊）
  *
  * 功能：
- *  1. doGet() 提供回報網頁（大家打開網址即可填寫並上傳回報單）
- *  2. submitReport() 把回報寫入「回報紀錄」工作表，附件存到雲端硬碟資料夾
- *  3. rebuildStats() 重新計算「統計」工作表（每次送出都會自動更新）
+ *  ・網頁表單（HTML）放在 GitHub Pages：docs/index.html
+ *  ・這支 GAS 只當後端 API：
+ *     doGet()  回傳品項設定
+ *     doPost() 接收回報 → 附件存雲端硬碟、資料寫入「回報紀錄」、更新「統計」
  *
- * 第一次使用：在 Apps Script 編輯器執行 setup()，授權後再「部署 > 網頁應用程式」。
+ * 第一次使用：在 Apps Script 編輯器執行 setup()，授權後再「部署 > 網頁應用程式」，
+ * 把部署網址填到 docs/index.html 的 API 常數。
  */
 
 // ===== 設定區（要改品項或標題，改這裡就好）=====
@@ -38,30 +40,17 @@ const CONFIG = {
   ],
 };
 
-// ===== 網頁 =====
-function doGet(e) {
-  const api = doGetRouter_(e);
-  if (api) return api;
-  const t = HtmlService.createTemplateFromFile('Index');
-  t.config = CONFIG;
-  return t.evaluate()
-    .setTitle('試務用品清點回報')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-}
+// ===== API（網頁表單放在 GitHub Pages，這裡只負責資料）=====
+// 部署方式：網頁應用程式，執行身分「我」，存取權「所有人」（免登入）
 
-// ===== API（給 GitHub Pages 上的表單用；不帶登入資訊，多帳號也不受影響）=====
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/** GET ?action=config → 回傳品項設定；其他 GET 顯示內建網頁 */
-function doGetRouter_(e) {
-  if (e && e.parameter && e.parameter.action === 'config') {
-    const { ITEMS, TITLE, SUBTITLE, EXAM_DATE, MAX_FILE_MB } = CONFIG;
-    return json_({ ok: true, config: { ITEMS, TITLE, SUBTITLE, EXAM_DATE, MAX_FILE_MB } });
-  }
-  return null;
+/** GET → 回傳表單設定（品項、標題），GitHub 上的表單用它來產生品項清單 */
+function doGet() {
+  const { ITEMS, TITLE, SUBTITLE, EXAM_DATE, MAX_FILE_MB } = CONFIG;
+  return json_({ ok: true, config: { ITEMS, TITLE, SUBTITLE, EXAM_DATE, MAX_FILE_MB } });
 }
 
 /** POST（Content-Type: text/plain，內容為 JSON）→ 送出回報 */
