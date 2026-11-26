@@ -207,6 +207,7 @@ function rebuildStats_(ss) {
   st.setColumnWidth(3, 300);
   st.setColumnWidth(6, 320);
   st.getRange(1, 1, out.length, 6).setWrap(true).setVerticalAlignment('middle');
+  st.getRange('A1:A2').setWrap(false);
 }
 
 /** 試算表選單 */
