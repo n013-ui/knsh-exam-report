@@ -109,7 +109,8 @@ function submitReport(data) {
   if (!files.length) throw new Error('請上傳回報單');
 
   const folder = getFolder_();
-  const stamp = Utilities.formatDate(new Date(), 'Asia/Taipei', 'yyyyMMdd-HHmmss');
+  const now = new Date();
+  const stamp = Utilities.formatDate(now, 'Asia/Taipei', 'yyyyMMdd-HHmmss');
   const safe = v => s(v).replace(/[\\/:*?"<>|]/g, '_');
   const links = files.map((f, i) => {
     const bytes = Utilities.base64Decode(f.base64);
@@ -125,7 +126,7 @@ function submitReport(data) {
   try {
     const sh = getRecordSheet_(SpreadsheetApp.getActiveSpreadsheet());
     sh.appendRow([
-      new Date(), "'" + s(data.code), s(data.school), s(data.name), s(data.title),
+      now, "'" + s(data.code), s(data.school), s(data.name), s(data.title),
       "'" + s(data.phone), "'" + s(data.ext),
       data.needAdd ? '需增補' : '不需增補', data.needAdd ? s(data.addNote) : '',
       links.length, links.join('\n'),
@@ -133,7 +134,14 @@ function submitReport(data) {
   } finally {
     lock.releaseLock();
   }
-  return { ok: true, files: links.length };
+  // 回傳收件證明（伺服器時間，台北時區）
+  const t = n => Utilities.formatDate(now, 'Asia/Taipei', n);
+  return {
+    ok: true, files: links.length,
+    code: s(data.code), school: s(data.school), name: s(data.name), title: s(data.title),
+    needAdd: data.needAdd, addNote: data.needAdd ? s(data.addNote) : '',
+    time: `${t('yyyy')}年${+t('M')}月${+t('d')}日 ${t('HH:mm')}`,
+  };
 }
 
 
