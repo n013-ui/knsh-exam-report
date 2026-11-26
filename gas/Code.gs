@@ -19,7 +19,8 @@ const CONFIG = {
   FOLDER_NAME: '康軒試務清點表_上傳附件',
   MAX_FILE_MB: 10,
   SHEET_RECORDS: '回報紀錄',
-  HEADERS: ['送出時間', '學校／單位', '經辦人', '聯絡電話', '是否需增補', '增補說明', '附件數', '附件連結'],
+  HEADERS: ['送出時間', '學校代碼', '學校名稱', '承辦人姓名', '承辦人職稱', '聯絡電話', '分機',
+            '是否需增補', '增補說明', '附件數', '附件連結'],
 };
 
 // ===== API =====
@@ -51,11 +52,15 @@ function setup() {
   Logger.log('完成。試算表：' + ss.getUrl());
 }
 
-/** 取得回報紀錄工作表；若是舊版欄位，自動改名保留，另建新表 */
+/** 取得回報紀錄工作表；欄位改過時：只有標題列就重建，有資料就把舊表改名保留後另建新表 */
 function getRecordSheet_(ss) {
   const H = CONFIG.HEADERS;
   let sh = ss.getSheetByName(CONFIG.SHEET_RECORDS);
-  if (sh && sh.getLastRow() > 0) {
+  if (sh && sh.getLastRow() === 1) {
+    const cur1 = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+    if (cur1.join() !== H.join()) { sh.clear(); sh.setConditionalFormatRules([]); } // 只有標題列：清空重建
+  }
+  if (sh && sh.getLastRow() > 1) {
     const cur = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
     if (cur.length !== H.length || cur.some((v, i) => v !== H[i])) {
       sh.setName(CONFIG.SHEET_RECORDS + '_舊版_' + Utilities.formatDate(new Date(), 'Asia/Taipei', 'MMddHHmm'));
@@ -67,12 +72,12 @@ function getRecordSheet_(ss) {
     sh.getRange(1, 1, 1, H.length).setValues([H])
       .setFontWeight('bold').setBackground('#1f4e79').setFontColor('#ffffff');
     sh.setFrozenRows(1);
-    [150, 180, 100, 120, 90, 260, 60, 360].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+    [150, 80, 180, 100, 90, 120, 60, 90, 240, 60, 360].forEach((w, i) => sh.setColumnWidth(i + 1, w));
     // 需增補的列標紅，方便承辦人員一眼看到
     const rule = SpreadsheetApp.newConditionalFormatRule()
-      .whenFormulaSatisfied('=$E2="需增補"')
+      .whenFormulaSatisfied('=$H2="需增補"')
       .setBackground('#fde8e8').setFontColor('#c00000')
-      .setRanges([sh.getRange('A2:H')]).build();
+      .setRanges([sh.getRange('A2:K')]).build();
     sh.setConditionalFormatRules([rule]);
   }
   return sh;
@@ -91,12 +96,13 @@ function getFolder_() {
 
 // ===== 收件 =====
 /**
- * @param {Object} data {unit, name, phone, needAdd:boolean, addNote, files:[{name, type, base64}]}
+ * @param {Object} data {code, school, name, title, phone, ext, needAdd:boolean, addNote, files:[{name, type, base64}]}
  */
 function submitReport(data) {
   const s = v => String(v == null ? '' : v).trim();
-  if (!data || !s(data.unit)) throw new Error('請填寫學校／單位');
-  if (!s(data.name)) throw new Error('請填寫經辦人姓名');
+  if (!data) throw new Error('沒有收到資料');
+  const required = { code: '學校代碼', school: '學校名稱', name: '承辦人姓名', title: '承辦人職稱', phone: '聯絡電話' };
+  Object.keys(required).forEach(k => { if (!s(data[k])) throw new Error('請填寫' + required[k]); });
   if (typeof data.needAdd !== 'boolean') throw new Error('請勾選是否需要增補');
   if (data.needAdd && !s(data.addNote)) throw new Error('需要增補時，請填寫增補說明');
   const files = data.files || [];
@@ -110,7 +116,7 @@ function submitReport(data) {
     if (bytes.length > CONFIG.MAX_FILE_MB * 1024 * 1024) {
       throw new Error(`檔案「${f.name}」超過 ${CONFIG.MAX_FILE_MB} MB`);
     }
-    const fname = `${safe(data.unit)}_${safe(data.name)}_${stamp}_${i + 1}_${safe(f.name)}`;
+    const fname = `${safe(data.code)}_${safe(data.school)}_${stamp}_${i + 1}_${safe(f.name)}`;
     return folder.createFile(Utilities.newBlob(bytes, f.type || 'application/octet-stream', fname)).getUrl();
   });
 
@@ -119,7 +125,8 @@ function submitReport(data) {
   try {
     const sh = getRecordSheet_(SpreadsheetApp.getActiveSpreadsheet());
     sh.appendRow([
-      new Date(), s(data.unit), s(data.name), "'" + s(data.phone),
+      new Date(), "'" + s(data.code), s(data.school), s(data.name), s(data.title),
+      "'" + s(data.phone), "'" + s(data.ext),
       data.needAdd ? '需增補' : '不需增補', data.needAdd ? s(data.addNote) : '',
       links.length, links.join('\n'),
     ]);
@@ -128,3 +135,5 @@ function submitReport(data) {
   }
   return { ok: true, files: links.length };
 }
+
+
